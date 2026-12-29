@@ -20,13 +20,19 @@ jobs:
         run: |
           if [ -z "$(git status --porcelain)" ]; then echo "up to date"; exit 0; fi
           v=$(cat VERSION)
-          branch="sync/$v"
+          branch="sync/upstream"
+          title="sync upstream pstack $(cat UPSTREAM_VERSION) ($v)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
           git add -A
-          git commit -m "sync upstream pstack $(cat UPSTREAM_VERSION) ($v)"
+          git commit -m "$title"
           git push --force origin "$branch"
-          gh pr view "$branch" >/dev/null 2>&1 || gh pr create --base main --head "$branch" \
-            --title "sync upstream pstack $(cat UPSTREAM_VERSION)" \
-            --body "Automated sync from cursor/plugins/pstack. Review skill/agent diffs before merging: they are instructions the agent will follow."
+          # Not `gh pr view`: it also finds closed PRs, so a closed one would block new ones.
+          pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" -f title="$title" --silent
+          else
+            gh pr create --base main --head "$branch" --title "$title" \
+              --body "Automated sync from cursor/plugins/pstack. Review skill/agent diffs before merging: they are instructions the agent will follow."
+          fi
