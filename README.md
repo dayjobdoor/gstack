@@ -1,6 +1,6 @@
 # gstack
 
-[Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack) for [omp](https://github.com/can1357/oh-my-pi): 55 workflow skills and 2 subagents, plus the small adapter layer omp needs to run them.
+[Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack) for [omp](https://github.com/can1357/oh-my-pi): its workflow skills and subagents, plus the small adapter layer omp needs to run them.
 
 pstack is a set of engineering skills (`poteto-mode`, `tdd`, `architect`, `interrogate`, `how`, `why`, and more) that push an agent toward fewer lines, deeper investigation, and verified results. It is written for Cursor. This repository makes it installable on omp without changing the upstream text.
 
@@ -29,7 +29,7 @@ Add the marketplace from the GitHub source rather than a local path, and set `ma
 | --- | --- |
 | `plugin/skills/*` | Upstream pstack skills, unchanged |
 | `plugin/agents/` | Upstream `poteto-agent` and `comment-sicko`, unchanged |
-| `plugin/docs/guide/` | Upstream guide; `poteto-help` links into it |
+| `plugin/docs/` | Upstream guide and Claude Code adapter notes; `poteto-help` links into them |
 | `plugin/skills/omp-adapter` | Maps pstack's Cursor names to omp: `Task`→`task`, `AskQuestion`→`ask`, todolist→`todo`, `readonly`→`scout`/`reviewer`, paths, models |
 | `plugin/rules/pstack.md` | Always-apply rule with the `poteto-mode` routing prompt; tells the model to read `omp-adapter` before following a pstack skill |
 
@@ -37,7 +37,8 @@ Add the marketplace from the GitHub source rather than a local path, and set `ma
 
 - omp does not run Claude Code SessionStart hooks, so the routing prompt ships as an always-apply rule instead.
 - Cursor-only steps (Bugbot, Automations, cloud agents) are skipped with a one-line note.
-- `task` has an effort field only when the `task.enableEffort` setting is on. `omp-adapter` maps a model's effort level to it when present, and otherwise passes it as prose or drops it.
+- pstack picks a model per role. omp accepts that only when `task.perCallModel` is `on` (default `off`), and only for models you already route to. Otherwise subagents run on their configured model.
+- Effort goes on the model as `:<level>`, or in the `task` effort field when `task.enableEffort` is on. Otherwise `omp-adapter` drops it.
 - Scripts, paths, and transcripts are mapped in `omp-adapter`: `pstack/skills/...` script paths, `$PI_CODING_AGENT_DIR` (omp profiles), omp session JSONL, and a patched `worktree-audit.sh` invocation. `worktree-audit.sh` itself is unchanged.
 
 ## Status
@@ -56,9 +57,9 @@ Not yet verified: startup auto-update and a full `poteto-mode` run end to end on
 
 ## Keeping up with upstream
 
-`tools/sync.sh` re-vendors upstream and writes `VERSION` as `<upstream version>.<rev>`. Four parts is non-semver, so omp treats any difference as an update (a `-1` suffix would sort below the upstream release and never upgrade). `rev` resets when upstream's version changes and increases when vendored content changes under the same version. Bump it by hand for changes to `omp-adapter` or the rule: edit `VERSION`, `plugin/.claude-plugin/plugin.json`, and `.omp-plugin/marketplace.json`.
+`tools/sync.sh` re-vendors upstream and writes `VERSION` as `<upstream version>.<rev>`. Four parts is non-semver, so omp treats any difference as an update (a `-1` suffix would sort below the upstream release and never upgrade). `rev` resets when upstream's version changes and increases when vendored content changes under the same version. For changes to `omp-adapter` or the rule, raise `rev` in `VERSION` only, then run `tools/sync.sh`: it copies the version into both manifests (and pulls any new upstream content).
 
-`.github/workflows/sync.yml` runs daily and opens a PR when upstream changed. Review those PRs: skill text is instructions the agent will follow. It needs the repository setting "Allow GitHub Actions to create pull requests", and GitHub pauses scheduled workflows after 60 days without repository activity.
+`.github/workflows/sync.yml` runs daily and keeps one PR open, from the `sync/upstream` branch, while upstream is ahead. Closing it unmerged only lasts until the next run. Review those PRs: skill text is instructions the agent will follow. It needs the repository setting "Allow GitHub Actions to create pull requests", and GitHub pauses scheduled workflows after 60 days without repository activity.
 
 ## License
 
